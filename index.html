@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow">
+  <title>underground.signal : off-grid</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #000;
+      color: #9fe7ff;
+      font-family: "Courier New", monospace;
+      overflow: hidden;
+    }
+    canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+    }
+    /* ===== UI ===== */
+    .wrapper {
+      position: relative;
+      z-index: 2;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 24px;
+      text-align: center;
+      padding: 20px;
+    }
+    .player {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    button {
+      width: 86px;
+      height: 86px;
+      border-radius: 50%;
+      border: 1px solid #4dd2ff;
+      background: transparent;
+      color: #4dd2ff;
+      font-size: 32px;
+      cursor: pointer;
+      transition: .3s;
+    }
+    button:hover {
+      background: rgba(77,210,255,.15);
+      box-shadow: 0 0 28px rgba(77,210,255,.7);
+    }
+    .volume {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .volume label {
+      font-size: 11px;
+      opacity: 0.7;
+      letter-spacing: 1px;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 140px;
+      height: 3px;
+      background: #4dd2ff;
+      outline: none;
+      opacity: 0.8;
+      border-radius: 2px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #4dd2ff;
+      cursor: pointer;
+      box-shadow: 0 0 8px #4dd2ff;
+    }
+    .text-block {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .main-text {
+      font-size: 20px;
+      letter-spacing: 1.8px;
+    }
+    .sub-text {
+      font-size: 16px;
+      letter-spacing: 3px;
+      opacity: 0.9;
+    }
+    @media (max-width: 600px) {
+      button {
+        width: 72px;
+        height: 72px;
+        font-size: 26px;
+      }
+      .main-text {
+        font-size: 17px;
+      }
+      .sub-text {
+        font-size: 14px;
+      }
+      input[type="range"] {
+        width: 120px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="stars"></canvas>
+
+<div class="wrapper">
+  <div class="player">
+    <div class="controls">
+      <button id="play">▶</button>
+      <div class="volume">
+        <label>VOLUME</label>
+        <input type="range" id="volume" min="0" max="1" step="0.01" value="0.7">
+      </div>
+    </div>
+
+    <div class="text-block">
+      <div class="main-text">radio_underground.signal:off-grid.не для всіх.</div>
+      <div class="sub-text">24/7</div>
+    </div>
+  </div>
+</div>
+
+<audio id="audio" preload="none"></audio>
+
+<script>
+// ================= AUDIO =================
+const audio = document.getElementById("audio");
+const playBtn = document.getElementById("play");
+const volumeSlider = document.getElementById("volume");
+
+let playing = false;
+
+// Джерело стріму
+audio.src = "https://ice1.somafm.com/dronezone-128-mp3";
+
+volumeSlider.oninput = () => {
+  audio.volume = volumeSlider.value;
+};
+
+playBtn.onclick = () => {
+  if (!playing) {
+    audio.volume = volumeSlider.value;
+    audio.play()
+      .then(() => {
+        playBtn.textContent = "■";
+        playing = true;
+      })
+      .catch(err => {
+        console.warn("Play failed:", err);
+        playBtn.textContent = "▶";
+        playing = false;
+      });
+  } else {
+    audio.pause();
+    playBtn.textContent = "▶";
+    playing = false;
+  }
+};
+
+// Автоматичне перепідключення при помилках
+audio.onerror = () => {
+  if (playing) {
+    setTimeout(() => {
+      audio.load();
+      audio.play().catch(() => {});
+    }, 3000);
+  }
+};
+
+// ================= ЗІРКИ =================
+const canvas = document.getElementById("stars");
+const ctx = canvas.getContext("2d");
+let W, H, stars = [];
+
+function resize() {
+  W = canvas.width = innerWidth;
+  H = canvas.height = innerHeight;
+  stars = Array.from({ length: 180 }, () => ({
+    x: Math.random() * W,
+    y: Math.random() * H,
+    z: Math.random() * W + 50
+  }));
+}
+
+resize();
+window.addEventListener("resize", resize);
+
+function draw() {
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.fillStyle = "#4dd2ff";
+  stars.forEach(star => {
+    star.z -= 0.25;
+    if (star.z <= 0) star.z = W;
+
+    const k = 180 / star.z;
+    const x = (star.x - W/2) * k + W/2;
+    const y = (star.y - H/2) * k + H/2;
+
+    if (x > 0 && x < W && y > 0 && y < H) {
+      const size = (1 - star.z / (W * 1.5)) * 3.2;
+      ctx.fillRect(x, y, size, size);
+    }
+  });
+
+  requestAnimationFrame(draw);
+}
+
+draw();
+</script>
+
+</body>
+</html>
